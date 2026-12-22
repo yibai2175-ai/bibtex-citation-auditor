@@ -1,0 +1,20 @@
+\documentclass{article}
+\usepackage{natbib}
+
+\begin{document}
+
+Early quantum theory began with the photoelectric effect~\cite{einstein1905photoelectric},
+while information theory was formalized by~\citet{shannon1948mathematical}.
+Modern sequence modeling relies heavily on transformers~\citep[see][]{vaswani2017attention}
+and standard quantum mechanics foundations~\citeauthor{griffiths2018quantum}.
+
+% Commented-out citation must be ignored by the parser:
+% \cite{ghost_commented_out_key}
+
+% Real run against examples/hallucinated.bib triggers TEX001 on missing keys,
+% whereas examples/clean.bib passes with 100/100 score.
+\nocite{einstein1905photoelectric}
+
+\bibliographystyle{plainnat}
+\bibliography{clean}
+\end{document}

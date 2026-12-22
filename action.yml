@@ -1,0 +1,104 @@
+name: "BibTeX Citation Auditor"
+description: "Zero-dependency Python CLI to detect LLM-hallucinated DOIs, broken \\cite{} cross-refs, duplicate keys, and BibTeX syntax bugs."
+author: "Yibai Studio"
+
+inputs:
+  bib-file:
+    description: "Path to the .bib file to audit."
+    required: true
+  tex-files:
+    description: "Optional .tex file(s) for \\cite{} cross-reference checks (comma-separated)."
+    required: false
+    default: ""
+  format:
+    description: "Output report format: text, json, or markdown."
+    required: false
+    default: "markdown"
+  autofix:
+    description: "Set to 'true' to auto-fix unescaped '&'/'%', whitespace, and redundant double braces in place."
+    required: false
+    default: "false"
+  fail-on:
+    description: "Failure threshold: error, warn, or none."
+    required: false
+    default: "error"
+  max-year:
+    description: "Maximum allowed publication year before flagging future years."
+    required: false
+    default: "2026"
+  report-path:
+    description: "Path to write the JSON report artifact."
+    required: false
+    default: "bibtex-report.json"
+  python-version:
+    description: "Python version to configure (3.10+)."
+    required: false
+    default: "3.12"
+
+outputs:
+  status:
+    description: "Overall audit verdict: pass, warn, or fail."
+    value: ${{ steps.run-audit.outputs.status }}
+  score:
+    description: "Citation hygiene score (0-100)."
+    value: ${{ steps.run-audit.outputs.score }}
+  report-json:
+    description: "Path to the generated JSON report file."
+    value: ${{ steps.run-audit.outputs.report-json }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run bibtex-citation-auditor
+      id: run-audit
+      shell: bash
+      env:
+        INPUT_BIB_FILE: ${{ inputs.bib-file }}
+        INPUT_TEX_FILES: ${{ inputs.tex-files }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_AUTOFIX: ${{ inputs.autofix }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_MAX_YEAR: ${{ inputs.max-year }}
+        INPUT_REPORT_PATH: ${{ inputs.report-path }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -uo pipefail
+        export PYTHONPATH="${ACTION_PATH}${PYTHONPATH:+:${PYTHONPATH}}"
+        FLAGS=(--fail-on "${INPUT_FAIL_ON}" --max-year "${INPUT_MAX_YEAR}")
+        if [[ -n "${INPUT_TEX_FILES}" ]]; then
+          FLAGS+=(--tex "${INPUT_TEX_FILES}")
+        fi
+
+        if [[ "${INPUT_AUTOFIX}" == "true" ]]; then
+          python3 -m bibtex_auditor "${INPUT_BIB_FILE}" --autofix "${FLAGS[@]}" --format json > /dev/null || true
+        fi
+
+        OVERALL=0
+        python3 -m bibtex_auditor "${INPUT_BIB_FILE}" "${FLAGS[@]}" --format json --output "${INPUT_REPORT_PATH}" || OVERALL=$?
+
+        if [[ "${INPUT_FORMAT}" == "markdown" && -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+          python3 -m bibtex_auditor "${INPUT_BIB_FILE}" "${FLAGS[@]}" --format markdown >> "${GITHUB_STEP_SUMMARY}" || true
+        elif [[ "${INPUT_FORMAT}" == "json" ]]; then
+          cat "${INPUT_REPORT_PATH}"
+        else
+          python3 -m bibtex_auditor "${INPUT_BIB_FILE}" "${FLAGS[@]}" --format "${INPUT_FORMAT}" || true
+        fi
+
+        SCORE=""
+        VERDICT=""
+        if [[ -f "${INPUT_REPORT_PATH}" ]]; then
+          read -r VERDICT SCORE < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("verdict","FAIL").lower(), d.get("score",0))' "${INPUT_REPORT_PATH}")
+        fi
+
+        if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+          echo "report-json=${INPUT_REPORT_PATH}" >> "${GITHUB_OUTPUT}"
+          echo "status=${VERDICT:-fail}" >> "${GITHUB_OUTPUT}"
+          echo "score=${SCORE:-0}" >> "${GITHUB_OUTPUT}"
+        fi
+
+        exit "${OVERALL}"

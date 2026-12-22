@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        run: python3 -W error::RuntimeWarning -m unittest -v
+
+      - name: Smoke test clean example
+        run: |
+          python3 -m bibtex_auditor examples/clean.bib --tex examples/sample.tex --format text --fail-on warn
+          python3 -m bibtex_auditor examples/clean.bib --tex examples/sample.tex --format json --fail-on error > /dev/null
+          python3 -m bibtex_auditor examples/clean.bib --tex examples/sample.tex --format markdown --fail-on error > /dev/null
+
+      - name: Smoke test hallucinated example (expects exit 1)
+        run: |
+          set +e
+          python3 -m bibtex_auditor examples/hallucinated.bib --tex examples/sample.tex --fail-on error > /dev/null
+          RC=$?
+          set -e
+          test "${RC}" -eq 1
+          python3 -m bibtex_auditor examples/hallucinated.bib --tex examples/sample.tex --fail-on none > /dev/null
+
+      - name: Verify package installs cleanly
+        run: python3 -m pip install --no-build-isolation --no-deps . && bibtex-audit --version

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bibtex-citation-auditor"
+version = "1.0.0"
+description = "Zero-dependency Python CLI and GitHub Action to detect LLM-hallucinated DOIs, broken \\cite{} cross-refs, duplicate keys, and BibTeX syntax bugs."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "Yibai Studio", email = "yibai2175@gmail.com" }]
+keywords = [
+    "bibtex",
+    "latex",
+    "citations",
+    "doi",
+    "arxiv",
+    "academic-writing",
+    "hallucination-detection",
+    "linter",
+    "cli",
+    "github-action",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+]
+dependencies = []
+
+[project.scripts]
+bibtex-audit = "bibtex_auditor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/yibai2175-ai/bibtex-citation-auditor"
+Repository = "https://github.com/yibai2175-ai/bibtex-citation-auditor"
+"Browser Tool" = "https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/"
+"Pack 02 v3.0" = "https://yibai4.gumroad.com/l/lekie"
+"Bundle v5.0" = "https://yibai4.gumroad.com/l/hrtmnw"
+
+[tool.setuptools.packages.find]
+include = ["bibtex_auditor*"]
