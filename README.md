@@ -19,10 +19,12 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 
 ## Try It in Your Browser or Go Deeper
 
-- **Browser Tool (instant, no install):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/)
+- **Browser Tools (`28/28` EN/JP, instant, no install):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All EN Tools (`/tools/`)](https://yibai2175-ai.github.io/tools/) · [All JP Tools (`/jp/tools/`)](https://yibai2175-ai.github.io/jp/tools/)
 - **JP CI & BibTeX Guide:** [MCP Schema Diff & BibTeX CI Guide (JP)](https://yibai2175-ai.github.io/jp/guides/mcp-schema-diff-bibtex-ci/)
-- **Pack 02 v3.0 (Physics & Academic LaTeX Workflow Pack):** [Get Pack 02 v3.0 on Gumroad](https://yibai4.gumroad.com/l/lekie)
-- **Bundle v5.0 (Complete AI + STEM Research Suite):** [Get Bundle v5.0 on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
+- **Live MCP Playground (`19` `/mcp` tools):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground)
+- **Pack 02 `v4.0` (Physics & Academic LaTeX Workflow Pack):** [Get Pack 02 `v4.0` on Gumroad](https://yibai4.gumroad.com/l/lekie)
+- **Pack 04 `v4.0` (AP/IB/Olympiad Math & Physics Kit — `CALC14`):** [Get Pack 04 `v4.0` on Gumroad](https://yibai4.gumroad.com/l/evgdqu)
+- **Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`):** [Get Bundle `v6.4 Master` on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
 
 ---
 
@@ -254,21 +256,24 @@ python3 -W error::RuntimeWarning -m unittest -v
 
 ## More Tools from Yibai Studio
 
-- [BibTeX Citation Auditor (Browser Tool)](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/)
-- [Pack 02 v3.0 — Physics & Academic LaTeX Workflows](https://yibai4.gumroad.com/l/lekie)
-- [Bundle v5.0 — All Yibai Studio Packs](https://yibai4.gumroad.com/l/hrtmnw)
+- [BibTeX Citation Auditor (Browser Tool)](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All `28/28` EN/JP Browser Tools](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/)
+- [Live MCP Playground (`19` `/mcp` tools)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground)
+- [Pack 02 `v4.0` — Physics & Academic LaTeX Workflows](https://yibai4.gumroad.com/l/lekie)
+- [Pack 04 `v4.0` — AP/IB/Olympiad Math & Physics Kit (`CALC14`)](https://yibai4.gumroad.com/l/evgdqu)
+- [Bundle `v6.4 Master` — `438` entries, `$135 → $45 w/ BUNDLE45`](https://yibai4.gumroad.com/l/hrtmnw)
 
 ---
 
 ## Live 24-Model Interactive Physics Lab & STEM Kits
 
-Explore 24 deterministic, browser-native 60fps physics and math simulations (zero install, dark cinema & lecture paper themes, `1920x1080` PNG & WebM export) alongside our production STEM kits:
+Explore 24 deterministic, browser-native 60fps physics and math simulations (zero install, dark cinema & lecture paper themes, `#lab-featured-strip` & `?model=` permalinks, `1920x1080` PNG & WebM export) alongside our production STEM kits:
 
 | Resource | Link |
 | :--- | :--- |
-| **Live 24-Model Interactive Physics Lab (`/lab`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab) |
+| **Live 24-Model Interactive Physics Lab (`/lab`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
 | **Live 1080p Showcase (`/showcase`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase) |
-| **All-Access STEM & MCP Mega-Bundle (Packs 01-06)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
+| **Live MCP Playground (`19` `/mcp` tools)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) |
+| **Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
 
 ---
 

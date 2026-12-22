@@ -46,8 +46,8 @@ bibtex-audit = "bibtex_auditor.cli:main"
 Homepage = "https://github.com/yibai2175-ai/bibtex-citation-auditor"
 Repository = "https://github.com/yibai2175-ai/bibtex-citation-auditor"
 "Browser Tool" = "https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/"
-"Pack 02 v3.0" = "https://yibai4.gumroad.com/l/lekie"
-"Bundle v5.0" = "https://yibai4.gumroad.com/l/hrtmnw"
+"Pack 02 v4.0" = "https://yibai4.gumroad.com/l/lekie"
+"Bundle v6.4 Master" = "https://yibai4.gumroad.com/l/hrtmnw"
 
 [tool.setuptools.packages.find]
 include = ["bibtex_auditor*"]
