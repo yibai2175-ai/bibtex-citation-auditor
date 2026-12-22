@@ -9,6 +9,14 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 
 ---
 
+## Visual Preview & Case Study
+
+![9 Deterministic LaTeX Checks + SymPy Lindblad & Euler Proofs in GitHub Actions](https://yibai2175-ai.github.io/assets/devto/fig_5333160.png)
+
+> **See this verification & visual pipeline in production:** [SymPy-Verified STEM Physics Explainer Reel Case Study](https://yibai2175-ai.github.io/case-studies/stem-physics-explainer-reel/)
+
+---
+
 ## Try It in Your Browser or Go Deeper
 
 - **Browser Tool (instant, no install):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/)
