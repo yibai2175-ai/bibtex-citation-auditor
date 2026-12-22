@@ -200,7 +200,18 @@ class AuditReport:
     def to_markdown(self) -> str:
         lines: list[str] = []
         target = self.bib_file or "<memory>"
+        badge_color = {
+            "PASS": "brightgreen",
+            "WARN": "yellow",
+            "FAIL": "red",
+        }.get(self.verdict, "lightgrey")
+        badge_url = (
+            f"https://img.shields.io/badge/"
+            f"BibTeX_Audit-{self.verdict}_{self.score}%2F100-{badge_color}"
+        )
         lines.append(f"## BibTeX Citation Audit — `{target}`")
+        lines.append("")
+        lines.append(f"![BibTeX Audit {self.verdict}]({badge_url})")
         lines.append("")
         lines.append(
             f"**Verdict:** `{self.verdict}` | **Score:** `{self.score}/100` | "
@@ -221,14 +232,15 @@ class AuditReport:
             lines.append("No issues detected.")
             return "\n".join(lines)
 
-        lines.append("| Severity | Code | Line | Key / Field | Issue |")
-        lines.append("| :--- | :--- | :---: | :--- | :--- |")
+        lines.append("| Severity | Code | Line | Key / Field | Issue | Hint |")
+        lines.append("| :--- | :--- | :---: | :--- | :--- | :--- |")
         for f in self.findings:
             line_str = str(f.line) if f.line is not None else "-"
             kf_parts = [p for p in (f.key, f.field) if p]
             kf = " / ".join(kf_parts) if kf_parts else "-"
             msg = f.message.replace("|", "\\|").replace("\n", " ")
-            lines.append(f"| `{f.severity}` | `{f.code}` | {line_str} | `{kf}` | {msg} |")
+            hint = f.suggestion.replace("|", "\\|").replace("\n", " ") if f.suggestion else "-"
+            lines.append(f"| `{f.severity}` | `{f.code}` | {line_str} | `{kf}` | {msg} | {hint} |")
         return "\n".join(lines)
 
 

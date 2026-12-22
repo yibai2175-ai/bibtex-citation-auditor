@@ -20,6 +20,7 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 ## Try It in Your Browser or Go Deeper
 
 - **Browser Tool (instant, no install):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/)
+- **JP CI & BibTeX Guide:** [MCP Schema Diff & BibTeX CI Guide (JP)](https://yibai2175-ai.github.io/jp/guides/mcp-schema-diff-bibtex-ci/)
 - **Pack 02 v3.0 (Physics & Academic LaTeX Workflow Pack):** [Get Pack 02 v3.0 on Gumroad](https://yibai4.gumroad.com/l/lekie)
 - **Bundle v5.0 (Complete AI + STEM Research Suite):** [Get Bundle v5.0 on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
 
@@ -74,8 +75,12 @@ bibtex-audit refs.bib --tex paper.tex
 # Multiple .tex files and JSON output
 bibtex-audit refs.bib --tex intro.tex --tex appendix.tex --format json --output report.json
 
-# Markdown report for PR comments / GitHub step summary
-bibtex-audit refs.bib --tex paper.tex --format markdown
+# Markdown report for PR comments / GitHub step summary (with shields.io badge)
+bibtex-audit refs.bib --tex paper.tex --markdown
+
+# Non-mutating cleaned .bib skeleton preview (normalizes DOIs, renames duplicate keys, adds TODOs)
+bibtex-audit refs.bib --fix-skeleton
+bibtex-audit refs.bib --fix-skeleton --output refs.skeleton.bib
 
 # Strict CI mode (fail on WARN or higher)
 bibtex-audit refs.bib --fail-on warn
@@ -100,20 +105,102 @@ Counts: 0 critical, 0 error, 0 warn, 0 info
 No issues detected.
 ```
 
+### Verbatim `--markdown` Output (`python3 -m bibtex_auditor examples/clean.bib --tex examples/sample.tex --markdown`)
+
+````markdown
+## BibTeX Citation Audit — `examples/clean.bib`
+
+![BibTeX Audit PASS](https://img.shields.io/badge/BibTeX_Audit-PASS_100%2F100-brightgreen)
+
+**Verdict:** `PASS` | **Score:** `100/100` | **Entries:** `4` | **Citations:** `5`
+
+| Critical | Error | Warn | Info | Total |
+| :---: | :---: | :---: | :---: | :---: |
+| 0 | 0 | 0 | 0 | 0 |
+
+No issues detected.
+````
+
+### Verbatim `--fix-skeleton` Output (`python3 -m bibtex_auditor examples/hallucinated.bib --fix-skeleton`)
+
+```bibtex
+% Cleaned BibTeX skeleton preview (non-mutating; source file untouched)
+% Summary: 2 safe auto-fix(es), 0 DOI normalization(s), 1 duplicate key rename(s), 13 TODO marker(s)
+
+% Deliberately flawed BibTeX file demonstrating checks caught by bibtex-audit.
+
+% TODO [BIB005]: Suspicious placeholder/hallucinated DOI prefix '10.1234' in '10.1234/quantum.example.2025'.
+% TODO [BIB008]: Suspicious author separator: 7 commas with no 'and' in 'Smith, J., Jones, A., Brown, K., Lee, M.'.
+@article{llm_fake_doi2025,
+  author  = {Smith, J., Jones, A., Brown, K., Lee, M.},
+  title   = {{Quantum Computing \& Noise: 50\% Reduction in error_rate}},
+  journal = {Journal of AI \& Physics},
+  year    = {2025},
+  doi     = {10.1234/quantum.example.2025},
+}
+
+% TODO [BIB005]: Suspicious repeated/sequential dummy digits in DOI '10.1103/PhysRevLett.999.000000'.
+% TODO [BIB006]: Future publication year 2029 (max allowed 2026).
+% TODO [BIB008]: Leading or trailing 'and' in author field ('Doe, Jane and').
+@article{llm_future2029,
+  author  = {Doe, Jane and},
+  title   = {Superluminal Transformers in Curved Spacetime},
+  journal = {Physical Review Letters},
+  year    = {2029},
+  doi     = {10.1103/PhysRevLett.999.000000},
+}
+
+% TODO [BIB002]: Duplicate citation key 'llm_fake_doi2025' (first defined on line 3); renamed to 'llm_fake_doi2025_dup2' in preview.
+% TODO [BIB005]: Malformed DOI 'not-a-valid-doi' (expected pattern ^10.\d{4,9}/\S+$).
+@article{llm_fake_doi2025_dup2,
+  author  = {Smith, John and others},
+  title   = {Duplicate Entry Test},
+  journal = {Nature Physics},
+  year    = {2024},
+  doi     = {not-a-valid-doi},
+}
+
+% TODO [BIB003]: Missing required field(s) for @inproceedings: author, year.
+% TODO [BIB004]: Entry lacks a verifiable identifier (doi, eprint, or url).
+% TODO [BIB003_VENUE]: Missing recommended venue field(s): booktitle.
+@inproceedings{missing_fields2022,
+  title = {Neural Fields Without Author Or Year},
+}
+
+% TODO [BIB005]: Suspicious placeholder/hallucinated DOI prefix '10.9999' in '10.9999/xxxx.123456'.
+% TODO [BIB006]: Implausible publication year 1492 (< 1600).
+% TODO [BIB008]: Author list contains 'et al.' ('Vega, Alex et al.').
+@misc{ancient_ref1492,
+  author = {Vega, Alex et al.},
+  title  = {Early Gravity Notes},
+  year   = {1492},
+  doi    = {10.9999/xxxx.123456},
+}
+
+@misc{uncited_note2021,
+  author = {Patel, Priya},
+  title  = {An unused reference entry},
+  year   = {2021},
+  url    = {https://example.org/note},
+}
+```
+
 ---
 
 ## Python Library API
 
 ```python
-from bibtex_auditor import audit_files, autofix_bib_text
+from bibtex_auditor import audit_files, autofix_bib_text, build_fix_skeleton
 
 report = audit_files("examples/hallucinated.bib", ["examples/sample.tex"])
 print(report.verdict, report.score)
 print(report.to_markdown())
 
 with open("examples/hallucinated.bib", encoding="utf-8") as fh:
-    fixed = autofix_bib_text(fh.read())
-print(f"Applied {fixed.fixed_count} fix(es)")
+    raw = fh.read()
+    fixed = autofix_bib_text(raw)
+    skeleton = build_fix_skeleton(raw)
+print(f"Applied {fixed.fixed_count} fix(es); renamed {len(skeleton.renamed_keys)} duplicate key(s)")
 ```
 
 ---

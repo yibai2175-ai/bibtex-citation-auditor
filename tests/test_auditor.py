@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import tempfile
@@ -13,6 +14,7 @@ from bibtex_auditor import (
     audit_bib,
     audit_files,
     autofix_bib_text,
+    build_fix_skeleton,
     extract_tex_citations,
     parse_bib,
 )
@@ -560,6 +562,172 @@ class TestCLIAndExamples(unittest.TestCase):
         with redirect_stderr(err):
             rc = cli_main(["/nonexistent/path/missing.bib"])
         self.assertEqual(rc, 2)
+
+    def test_cli_markdown_flag_badge_summary_and_issues(self) -> None:
+        out_clean = io.StringIO()
+        with redirect_stdout(out_clean):
+            rc_clean = cli_main(
+                [str(EXAMPLES / "clean.bib"), "--tex", str(EXAMPLES / "sample.tex"), "--markdown"]
+            )
+        self.assertEqual(rc_clean, 0)
+        md_clean = out_clean.getvalue()
+        self.assertIn(
+            "https://img.shields.io/badge/BibTeX_Audit-PASS_100%2F100-brightgreen",
+            md_clean,
+        )
+        self.assertIn("| Critical | Error | Warn | Info | Total |", md_clean)
+        self.assertIn("No issues detected.", md_clean)
+
+        out_fail = io.StringIO()
+        with redirect_stdout(out_fail):
+            rc_fail = cli_main(
+                [
+                    str(EXAMPLES / "hallucinated.bib"),
+                    "--tex",
+                    str(EXAMPLES / "sample.tex"),
+                    "--markdown",
+                ]
+            )
+        self.assertEqual(rc_fail, 1)
+        md_fail = out_fail.getvalue()
+        self.assertIn("https://img.shields.io/badge/BibTeX_Audit-FAIL_", md_fail)
+        self.assertIn("-red)", md_fail)
+        self.assertIn("| Critical | Error | Warn | Info | Total |", md_fail)
+        self.assertIn("| Severity | Code | Line | Key / Field | Issue | Hint |", md_fail)
+        self.assertIn("`BIB002`", md_fail)
+        self.assertIn("`BIB005`", md_fail)
+
+    def test_cli_markdown_warn_badge(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            warn_bib = Path(tmp) / "warn.bib"
+            warn_bib.write_text(
+                "@article{w1,\n"
+                "  author = {Doe, Jane et al.},\n"
+                "  title = {Valid Title},\n"
+                "  journal = {Nature},\n"
+                "  year = {2024},\n"
+                "  doi = {10.1038/s41586-024-07932-w},\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = cli_main([str(warn_bib), "--markdown"])
+            self.assertEqual(rc, 0)
+            md = out.getvalue()
+            self.assertIn("https://img.shields.io/badge/BibTeX_Audit-WARN_94%2F100-yellow", md)
+
+    def test_fix_skeleton_normalizes_doi_duplicates_and_flags_todos(self) -> None:
+        bib = """@article{dupKey,
+  author  = {Doe, Jane},
+  title   = {AI & Physics 50% Gain},
+  journal = {PRL},
+  year    = {{2024}},
+  doi     = {https://doi.org/10.1103/PhysRevLett.132.010001},
+}
+
+@article{dupKey_dup2,
+  author  = {Kim, Min},
+  title   = {Collision Test},
+  journal = {PRB},
+  year    = {2023},
+  doi     = {doi: 10.1103/PhysRevB.108.014402},
+}
+
+@article{dupKey,
+  author  = {Lee, Sam et al.},
+  title   = {Duplicate Entry},
+  journal = {Nature},
+  year    = {2029},
+  doi     = {10.1234/placeholder.paper},
+}
+
+@inproceedings{missingReq,
+  title = {Missing Author And Year},
+}
+"""
+        skel = build_fix_skeleton(bib, max_year=2026)
+        self.assertIn("doi     = {10.1103/PhysRevLett.132.010001}", skel.text)
+        self.assertIn("doi     = {10.1103/PhysRevB.108.014402}", skel.text)
+        self.assertNotIn("https://doi.org/", skel.text)
+        self.assertNotIn("doi: 10.1103", skel.text)
+        self.assertIn(r"AI \& Physics 50\% Gain", skel.text)
+        self.assertIn("year    = {2024}", skel.text)
+        # Existing dupKey_dup2 is preserved; duplicate becomes dupKey_dup3.
+        self.assertIn("@article{dupKey_dup3,", skel.text)
+        self.assertIn("TODO [BIB002]", skel.text)
+        self.assertIn("TODO [BIB005]", skel.text)
+        self.assertIn("TODO [BIB006]", skel.text)
+        self.assertIn("TODO [BIB008]", skel.text)
+        self.assertIn("TODO [BIB003]: Missing required field(s) for @inproceedings: author, year.", skel.text)
+        self.assertIn("TODO [BIB003_VENUE]: Missing recommended venue field(s): booktitle.", skel.text)
+        self.assertEqual(len(skel.doi_normalizations), 2)
+        self.assertEqual(len(skel.renamed_keys), 1)
+        # Ensure preview skeleton has zero duplicate keys when re-parsed.
+        reparsed = parse_bib(skel.text)
+        keys_lower = [e.key.lower() for e in reparsed.entries]
+        self.assertEqual(len(keys_lower), len(set(keys_lower)))
+
+    def test_cli_fix_skeleton_non_mutating_sha256(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "hallucinated.bib"
+            src.write_bytes((EXAMPLES / "hallucinated.bib").read_bytes())
+            sha_before = hashlib.sha256(src.read_bytes()).hexdigest()
+
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = cli_main([str(src), "--fix-skeleton"])
+            self.assertEqual(rc, 0)
+
+            sha_after = hashlib.sha256(src.read_bytes()).hexdigest()
+            self.assertEqual(sha_before, sha_after)
+
+            skeleton_text = out.getvalue()
+            self.assertIn("% Cleaned BibTeX skeleton preview (non-mutating; source file untouched)", skeleton_text)
+            self.assertIn("@article{llm_fake_doi2025_dup2,", skeleton_text)
+            self.assertIn("% TODO [BIB002]:", skeleton_text)
+            self.assertIn("% TODO [BIB003]:", skeleton_text)
+            self.assertIn("% TODO [BIB005]:", skeleton_text)
+            self.assertIn("% TODO [BIB006]:", skeleton_text)
+            self.assertIn(r"Quantum Computing \& Noise: 50\% Reduction", skeleton_text)
+
+            # Writing skeleton to a separate --output path also leaves source untouched.
+            dest = Path(tmp) / "skeleton.bib"
+            out2 = io.StringIO()
+            with redirect_stdout(out2):
+                rc2 = cli_main([str(src), "--fix-skeleton", "--output", str(dest)])
+            self.assertEqual(rc2, 0)
+            self.assertEqual(out2.getvalue(), "")
+            self.assertTrue(dest.is_file())
+            self.assertEqual(hashlib.sha256(src.read_bytes()).hexdigest(), sha_before)
+
+    def test_cli_fix_skeleton_guards_invalid_flags(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "refs.bib"
+            src.write_text((EXAMPLES / "clean.bib").read_text(encoding="utf-8"), encoding="utf-8")
+            sha_before = hashlib.sha256(src.read_bytes()).hexdigest()
+
+            err1 = io.StringIO()
+            with redirect_stderr(err1):
+                rc1 = cli_main([str(src), "--fix-skeleton", "--autofix"])
+            self.assertEqual(rc1, 2)
+
+            err2 = io.StringIO()
+            with redirect_stderr(err2):
+                rc2 = cli_main([str(src), "--fix-skeleton", "--output", str(src)])
+            self.assertEqual(rc2, 2)
+            self.assertEqual(hashlib.sha256(src.read_bytes()).hexdigest(), sha_before)
+
+    def test_fix_skeleton_flags_empty_key(self) -> None:
+        bib = """@misc{,
+  author = {Doe, Jane},
+  title = {Untitled},
+  year = {2024},
+}
+"""
+        skel = build_fix_skeleton(bib)
+        self.assertIn("TODO [BIB009]:", skel.text)
+        self.assertIn("TODO [BIB004]:", skel.text)
 
 
 if __name__ == "__main__":

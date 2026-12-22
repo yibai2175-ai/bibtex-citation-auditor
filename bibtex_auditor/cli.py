@@ -10,7 +10,7 @@ from typing import Sequence
 
 from . import __version__
 from .auditor import DEFAULT_MAX_YEAR, AuditReport, audit_bib, audit_files
-from .autofix import autofix_bib_text
+from .autofix import autofix_bib_text, build_fix_skeleton
 from .parser import extract_tex_citations, parse_bib
 
 
@@ -63,13 +63,22 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--fix-skeleton",
+        action="store_true",
+        help=(
+            "Output a non-mutating cleaned .bib skeleton preview: normalizes DOIs, "
+            "renames duplicate keys in preview, and prepends TODO comments for unverified "
+            "entries or missing required fields without touching the source file."
+        ),
+    )
+    parser.add_argument(
         "--output",
         "-o",
         default=None,
         metavar="PATH",
         help=(
-            "Output destination. With --autofix, writes fixed .bib to PATH (or '-' for stdout). "
-            "Without --autofix, writes the audit report to PATH (or '-' for stdout)."
+            "Output destination. With --autofix or --fix-skeleton, writes .bib output to PATH "
+            "(or '-' for stdout). Without them, writes the audit report to PATH (or '-' for stdout)."
         ),
     )
     parser.add_argument(
@@ -78,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("text", "json", "markdown"),
         default="text",
         help="Audit report format (default: text).",
+    )
+    parser.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Output a GitHub PR-comment Markdown audit report (shorthand for --format markdown).",
     )
     parser.add_argument(
         "--fail-on",
@@ -108,11 +122,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error: BibTeX file not found: {bib_path}", file=sys.stderr)
         return 2
 
+    if args.fix_skeleton and args.autofix:
+        print("error: --fix-skeleton cannot be combined with --autofix.", file=sys.stderr)
+        return 2
+
     tex_paths = _expand_tex_paths(args.tex)
     for tp in tex_paths:
         if not tp.is_file():
             print(f"error: LaTeX file not found: {tp}", file=sys.stderr)
             return 2
+
+    effective_format = "markdown" if args.markdown else args.format
+
+    if args.fix_skeleton:
+        if args.output is not None and args.output != "-":
+            out_path = Path(args.output)
+            if out_path.resolve() == bib_path.resolve():
+                print(
+                    "error: --fix-skeleton is non-mutating and cannot overwrite the source file.",
+                    file=sys.stderr,
+                )
+                return 2
+        original_text = bib_path.read_text(encoding="utf-8", errors="replace")
+        skeleton = build_fix_skeleton(original_text, max_year=args.max_year)
+        if args.output is not None and args.output != "-":
+            out_path = Path(args.output)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(skeleton.text, encoding="utf-8")
+        else:
+            sys.stdout.write(skeleton.text)
+        return 0
 
     if args.autofix:
         original_text = bib_path.read_text(encoding="utf-8", errors="replace")
@@ -155,12 +194,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
 
         if args.output != "-":
-            sys.stdout.write(_format_report(report, args.format))
+            sys.stdout.write(_format_report(report, effective_format))
 
         return 1 if report.should_fail(args.fail_on) else 0
 
     report = audit_files(bib_path, tex_paths=tex_paths, max_year=args.max_year)
-    rendered = _format_report(report, args.format)
+    rendered = _format_report(report, effective_format)
 
     if args.output is not None and args.output != "-":
         out_path = Path(args.output)
