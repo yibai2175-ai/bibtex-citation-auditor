@@ -42,4 +42,4 @@ jobs:
           python3 -m bibtex_auditor examples/hallucinated.bib --tex examples/sample.tex --fail-on none > /dev/null
 
       - name: Verify package installs cleanly
-        run: python3 -m pip install --no-build-isolation --no-deps . && bibtex-audit --version
+        run: python3 -m pip install --no-deps . && bibtex-audit --version
