@@ -96,6 +96,73 @@ _AUTHOR_AND_RE = re.compile(r"\band\b", re.IGNORECASE)
 _AUTHOR_DOUBLE_AND_RE = re.compile(r"\band\s+and\b", re.IGNORECASE)
 _AUTHOR_EDGE_AND_RE = re.compile(r"^(?:and\b)|\band$", re.IGNORECASE)
 
+_ARXIV_PREFIX_RE = re.compile(r"^arXiv:\s*", re.IGNORECASE)
+_ARXIV_URL_RE = re.compile(
+    r"^https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/([^?#\s]+?)(?:\.pdf)?/?$",
+    re.IGNORECASE,
+)
+_ARXIV_MODERN_RE = re.compile(r"^(?P<yy>\d{2})(?P<mm>\d{2})\.(?P<num>\d{4,5})(?:v(?P<ver>[1-9]\d*))?$")
+_ARXIV_LEGACY_RE = re.compile(
+    r"^[a-zA-Z-]+(?:\.[a-zA-Z]{2})?/(?P<yy>\d{2})(?P<mm>\d{2})(?P<num>\d{3})(?:v(?P<ver>[1-9]\d*))?$"
+)
+_ARXIV_FIELD_TYPES = frozenset({"", "arxiv"})
+
+_UNSAFE_LEAK_FIELDS = ("url", "howpublished", "note")
+_UNSAFE_LEAK_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("169.254.169.254", "CRITICAL", re.compile(r"(?<![0-9.])169\.254\.169\.254(?![0-9.])")),
+    (
+        "metadata.google.internal",
+        "CRITICAL",
+        re.compile(r"(?<![a-zA-Z0-9-])metadata\.google\.internal(?::\d+)?(?:/|\b)", re.IGNORECASE),
+    ),
+    ("file://", "ERROR", re.compile(r"file://", re.IGNORECASE)),
+    (
+        "localhost",
+        "ERROR",
+        re.compile(r"(?<![a-zA-Z0-9-])localhost(?::\d+)?(?:/|\b)", re.IGNORECASE),
+    ),
+    ("127.0.0.1", "ERROR", re.compile(r"(?<![0-9.])127\.0\.0\.1(?![0-9.])")),
+    ("/Users/", "ERROR", re.compile(r"(?<![a-zA-Z0-9._-])/Users/")),
+    ("/home/", "ERROR", re.compile(r"(?<![a-zA-Z0-9._-])/home/")),
+    (
+        "C:\\",
+        "ERROR",
+        re.compile(
+            r"(?<![a-zA-Z0-9])[Cc]:\\(?!(?:ref|eqref|cite|citet|citep|textbf|textit|emph|url|href|path)\b)"
+        ),
+    ),
+)
+
+# `doi` and `year` are intentionally excluded here because BIB005 and BIB006
+# already flag placeholder DOIs (including `10.0000/`, `xxxx`) and years (`XXXX`, `TBD`, `TODO`).
+_PLACEHOLDER_CHECK_FIELDS = (
+    "title",
+    "shorttitle",
+    "author",
+    "editor",
+    "journal",
+    "booktitle",
+    "publisher",
+    "school",
+    "institution",
+    "url",
+    "howpublished",
+    "note",
+    "eprint",
+    "arxiv",
+)
+_PLACEHOLDER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("TODO", re.compile(r"\bTODO\b|(?i:\[todo\]|^\s*todo\s*$|\btodo\s*:)")),
+    ("TBD", re.compile(r"\bTBD\b", re.IGNORECASE)),
+    ("XXXX", re.compile(r"(?<![a-zA-Z0-9])x{4,}(?![a-zA-Z0-9])", re.IGNORECASE)),
+    (
+        "example.com",
+        re.compile(r"(?<![a-zA-Z0-9-])(?:[a-z0-9-]+\.)?example\.com(?::\d+)?(?:/|\b)", re.IGNORECASE),
+    ),
+    ("10.0000/", re.compile(r"(?<![0-9.])10\.0000/", re.IGNORECASE)),
+)
+
+
 
 @dataclass(slots=True)
 class Finding:
@@ -680,6 +747,187 @@ def _audit_unescaped_text(entry: BibEntry, findings: list[Finding]) -> None:
         )
 
 
+def _is_arxiv_entry(entry: BibEntry) -> bool:
+    """Return True if the entry's eprint field represents arXiv (default when unspecified)."""
+    prefix = entry.get("archiveprefix").strip().lower()
+    etype = entry.get("eprinttype").strip().lower()
+    return prefix in _ARXIV_FIELD_TYPES and etype in _ARXIV_FIELD_TYPES
+
+
+def _strip_arxiv_prefix(raw: str) -> str:
+    """Strip an optional leading `arXiv:` prefix and surrounding whitespace."""
+    return _ARXIV_PREFIX_RE.sub("", raw.strip()).strip()
+
+
+def _matches_placeholder_token(value: str) -> bool:
+    return any(pattern.search(value) for _, pattern in _PLACEHOLDER_PATTERNS)
+
+
+def _canonical_arxiv_id(raw: str) -> str | None:
+    """Return lowercased versionless arXiv ID if `raw` is a valid arXiv identifier, else None."""
+    core = _strip_arxiv_prefix(raw)
+    if not core:
+        return None
+    m = _ARXIV_MODERN_RE.match(core)
+    if m:
+        mm = int(m.group("mm"))
+        num = int(m.group("num"))
+        if 1 <= mm <= 12 and num >= 1:
+            return f"{m.group('yy')}{m.group('mm')}.{m.group('num')}"
+        return None
+    m = _ARXIV_LEGACY_RE.match(core)
+    if m:
+        mm = int(m.group("mm"))
+        num = int(m.group("num"))
+        if 1 <= mm <= 12 and num >= 1:
+            ver_cut = core.rfind("v")
+            base = core[:ver_cut] if m.group("ver") and ver_cut != -1 else core
+            return base.lower()
+        return None
+    return None
+
+
+def _audit_arxiv(entry: BibEntry, findings: list[Finding]) -> None:
+    """Validate arXiv ID syntax in `eprint` (when arXiv) and `arxiv` fields."""
+    fields_to_check: list[tuple[str, str, int]] = []
+    eprint_fld = entry.fields.get("eprint")
+    if eprint_fld is not None and eprint_fld.value.strip() and _is_arxiv_entry(entry):
+        fields_to_check.append(("eprint", eprint_fld.value.strip(), eprint_fld.line))
+    arxiv_fld = entry.fields.get("arxiv")
+    if arxiv_fld is not None and arxiv_fld.value.strip():
+        fields_to_check.append(("arxiv", arxiv_fld.value.strip(), arxiv_fld.line))
+
+    for fname, raw, line in fields_to_check:
+        if _matches_placeholder_token(raw):
+            # Reported cleanly as BIB013 by _audit_placeholders.
+            continue
+        if _canonical_arxiv_id(raw) is None:
+            findings.append(
+                Finding(
+                    code="BIB012",
+                    severity="ERROR",
+                    message=(
+                        f"Malformed arXiv ID '{raw}' in field '{fname}' "
+                        "(expected YYMM.NNNN(N)[vN] or archive/YYMMNNN[vN] with month 01-12)."
+                    ),
+                    key=entry.key,
+                    field=fname,
+                    line=line,
+                    suggestion="Use a bare valid arXiv identifier (e.g., 1706.03762 or hep-th/9901001).",
+                )
+            )
+
+
+def _audit_unsafe_leaks(entry: BibEntry, findings: list[Finding]) -> None:
+    """Detect unsafe URLs, local filesystem paths, and SSRF metadata endpoints."""
+    for fname in _UNSAFE_LEAK_FIELDS:
+        fld = entry.fields.get(fname)
+        if fld is None or not fld.value.strip():
+            continue
+        matched_labels: list[str] = []
+        severity = "ERROR"
+        for label, pat_sev, pattern in _UNSAFE_LEAK_PATTERNS:
+            if pattern.search(fld.value):
+                matched_labels.append(label)
+                if pat_sev == "CRITICAL":
+                    severity = "CRITICAL"
+        if matched_labels:
+            shown = ", ".join(matched_labels)
+            findings.append(
+                Finding(
+                    code="BIB011",
+                    severity=severity,
+                    message=(
+                        f"Unsafe URL, local path, or SSRF endpoint ({shown}) "
+                        f"detected in field '{fname}'."
+                    ),
+                    key=entry.key,
+                    field=fname,
+                    line=fld.line,
+                    suggestion=(
+                        "Replace local paths, loopback hosts, and metadata endpoints "
+                        "with a public HTTPS citation URL or DOI."
+                    ),
+                )
+            )
+
+
+def _audit_placeholders(entry: BibEntry, findings: list[Finding]) -> None:
+    """Detect placeholder or stub citation markers (TODO, TBD, XXXX, example.com, 10.0000/)."""
+    for fname in _PLACEHOLDER_CHECK_FIELDS:
+        fld = entry.fields.get(fname)
+        if fld is None or not fld.value.strip():
+            continue
+        matched_labels: list[str] = [
+            label for label, pattern in _PLACEHOLDER_PATTERNS if pattern.search(fld.value)
+        ]
+        if matched_labels:
+            shown = ", ".join(matched_labels)
+            findings.append(
+                Finding(
+                    code="BIB013",
+                    severity="ERROR",
+                    message=(
+                        f"Placeholder/stub citation marker ({shown}) "
+                        f"found in field '{fname}'."
+                    ),
+                    key=entry.key,
+                    field=fname,
+                    line=fld.line,
+                    suggestion="Replace stub/placeholder text with verified bibliographic metadata.",
+                )
+            )
+
+
+def _entry_canonical_dois(entry: BibEntry) -> list[tuple[str, str, int]]:
+    """Return unique `(canonical_doi, field_name, line)` tuples for valid DOIs in an entry."""
+    found: list[tuple[str, str, int]] = []
+    seen: set[str] = set()
+    doi_fld = entry.fields.get("doi")
+    if doi_fld is not None and doi_fld.value.strip():
+        core, _ = _strip_outer_doi_prefix(doi_fld.value)
+        if _DOI_FORMAT_RE.match(core):
+            canon = core.lower()
+            seen.add(canon)
+            found.append((canon, "doi", doi_fld.line))
+    url_fld = entry.fields.get("url")
+    if url_fld is not None and url_fld.value.strip():
+        raw_url = url_fld.value.strip()
+        if _DOI_PREFIX_RE.match(raw_url):
+            core, had_prefix = _strip_outer_doi_prefix(raw_url)
+            if had_prefix and _DOI_FORMAT_RE.match(core):
+                canon = core.lower()
+                if canon not in seen:
+                    seen.add(canon)
+                    found.append((canon, "url", url_fld.line))
+    return found
+
+
+def _entry_canonical_arxiv_ids(entry: BibEntry) -> list[tuple[str, str, int]]:
+    """Return unique `(canonical_arxiv, field_name, line)` tuples for valid arXiv IDs in an entry."""
+    found: list[tuple[str, str, int]] = []
+    seen: set[str] = set()
+    candidates: list[tuple[str, str, int]] = []
+    eprint_fld = entry.fields.get("eprint")
+    if eprint_fld is not None and eprint_fld.value.strip() and _is_arxiv_entry(entry):
+        candidates.append((eprint_fld.value.strip(), "eprint", eprint_fld.line))
+    arxiv_fld = entry.fields.get("arxiv")
+    if arxiv_fld is not None and arxiv_fld.value.strip():
+        candidates.append((arxiv_fld.value.strip(), "arxiv", arxiv_fld.line))
+    url_fld = entry.fields.get("url")
+    if url_fld is not None and url_fld.value.strip():
+        m = _ARXIV_URL_RE.match(url_fld.value.strip())
+        if m:
+            candidates.append((m.group(1), "url", url_fld.line))
+
+    for raw, fname, line in candidates:
+        canon = _canonical_arxiv_id(raw)
+        if canon is not None and canon not in seen:
+            seen.add(canon)
+            found.append((canon, fname, line))
+    return found
+
+
 def _compute_score_and_verdict(findings: list[Finding]) -> tuple[int, str, dict[str, int]]:
     counts = {"critical": 0, "error": 0, "warn": 0, "info": 0, "total": 0}
     penalty = 0
@@ -722,6 +970,8 @@ def audit_bib(
         )
 
     seen_keys: dict[str, int] = {}
+    seen_dois: dict[str, tuple[str, int]] = {}
+    seen_arxiv: dict[str, tuple[str, int]] = {}
     defined_keys: set[str] = set()
     defined_keys_lower: dict[str, str] = {}
 
@@ -781,11 +1031,55 @@ def audit_bib(
                     )
                 )
 
+        if entry.key:
+            key_lower = entry.key.lower()
+            for canon_doi, doi_field_name, doi_line in _entry_canonical_dois(entry):
+                prev = seen_dois.get(canon_doi)
+                if prev is None:
+                    seen_dois[canon_doi] = (entry.key, doi_line)
+                elif prev[0].lower() != key_lower:
+                    findings.append(
+                        Finding(
+                            code="BIB010",
+                            severity="ERROR",
+                            message=(
+                                f"Duplicate DOI '{canon_doi}' across distinct citation keys "
+                                f"'{prev[0]}' (line {prev[1]}) and '{entry.key}'."
+                            ),
+                            key=entry.key,
+                            field=doi_field_name,
+                            line=doi_line,
+                            suggestion="Merge duplicate entries and keep a single canonical citation key.",
+                        )
+                    )
+            for canon_arxiv, arxiv_field_name, arxiv_line in _entry_canonical_arxiv_ids(entry):
+                prev = seen_arxiv.get(canon_arxiv)
+                if prev is None:
+                    seen_arxiv[canon_arxiv] = (entry.key, arxiv_line)
+                elif prev[0].lower() != key_lower:
+                    findings.append(
+                        Finding(
+                            code="BIB010",
+                            severity="ERROR",
+                            message=(
+                                f"Duplicate arXiv ID '{canon_arxiv}' across distinct citation keys "
+                                f"'{prev[0]}' (line {prev[1]}) and '{entry.key}'."
+                            ),
+                            key=entry.key,
+                            field=arxiv_field_name,
+                            line=arxiv_line,
+                            suggestion="Merge duplicate entries and keep a single canonical citation key.",
+                        )
+                    )
+
         _audit_required_fields(entry, findings)
         _audit_doi(entry, findings)
+        _audit_arxiv(entry, findings)
         _audit_year(entry, max_year, findings)
         _audit_authors(entry, findings)
         _audit_unescaped_text(entry, findings)
+        _audit_unsafe_leaks(entry, findings)
+        _audit_placeholders(entry, findings)
 
     total_citations = 0
     tex_list = list(parsed_tex_list) if parsed_tex_list is not None else []

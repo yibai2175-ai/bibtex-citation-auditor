@@ -21,10 +21,13 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 
 - **Browser Tools (`30/30` EN/JP, `60` localized pages, `135` sitemap routes, `60/60` reciprocal `hreflang`):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All EN Tools (`/tools/`)](https://yibai2175-ai.github.io/tools/) · [All JP Tools (`/jp/tools/`)](https://yibai2175-ai.github.io/jp/tools/)
 - **JP CI & BibTeX Guide:** [MCP Schema Diff & BibTeX CI Guide (JP)](https://yibai2175-ai.github.io/jp/guides/mcp-schema-diff-bibtex-ci/)
-- **Live MCP Playground (`actionbridge-mcp` `v2.2.0` — `22` live read-only `/mcp` tools, `44` presets, `5,883` tok / `95/100 PASS`, `BURIED_NORMATIVE_CONSTRAINT`, `HTTPS_DOWNGRADE_REDIRECT`, `BROWSER_ORIGIN_BLOCKED`):** [Dogfood Audit (`?tool=audit_mcp_token_budget&preset=dogfood`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) · [Glama MCP Connector (`TDQS 4.2/5.0`)](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp)
+- **Live MCP Playground (`actionbridge-mcp` `v2.2.0` — `22` live read-only `/mcp` tools, `44` presets, `5,883` tok / `95/100 PASS`, `BURIED_NORMATIVE_CONSTRAINT`, `HTTPS_DOWNGRADE_REDIRECT`, `BROWSER_ORIGIN_BLOCKED`):**
+  - Live Cloud Run revision: `actionbridge-mcp-00077-zzk` (`ec59d9c`, `608/608`, `53` suites) — [Dogfood Audit (`?tool=audit_mcp_token_budget&preset=dogfood`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) · [Glama MCP Connector (`TDQS 4.2/5.0`)](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp)
+  - GitHub `main`: [`624a175`](https://github.com/yibai2175-ai/actionbridge-mcp/commit/624a175) (`632/632`, `55` suites, CI [`51841799372`](https://github.com/yibai2175-ai/actionbridge-mcp/actions/runs/51841799372))
+- **Companion Open-Source Academic LaTeX & Physics Tools:** [`arxiv-latex-preflight@70ae8d2`](https://github.com/yibai2175-ai/arxiv-latex-preflight) · [`latex-si-units-auditor@03cf000`](https://github.com/yibai2175-ai/latex-si-units-auditor) · [`physics-latex-referee@2c7a730`](https://github.com/yibai2175-ai/physics-latex-referee) · [`sympy-physics-verifier@c08d273`](https://github.com/yibai2175-ai/sympy-physics-verifier)
 - **Pack 02 `v3.0` (Physics & Academic LaTeX Workflow Pack):** [Get Pack 02 `v3.0` on Gumroad](https://yibai4.gumroad.com/l/lekie)
 - **Pack 04 `v2.0` (AP/IB/Olympiad Math & Physics Kit — `CALC14`):** [Get Pack 04 `v2.0` on Gumroad](https://yibai4.gumroad.com/l/evgdqu)
-- **All-Access Bundle `v5.0` (Packs 01–06, `341` entries / `338` files, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`; promo codes: `BUNDLE45`, `MCP19`, `EARLY19`, `ALGO14`, `CALC14`, `DECK9`):** [Get All-Access Bundle `v5.0` on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
+- **All-Access Bundle `v6.5` (Packs 01–06, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`; promo codes: `BUNDLE45`, `MCP19`, `EARLY19`, `ALGO14`, `CALC14`, `DECK9`):** [Get All-Access Bundle `v6.5` on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
 
 ---
 
@@ -32,7 +35,7 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 
 - **Zero-dependency BibTeX parser**: handles multi-line braced and quoted values, nested braces, `#` string concatenation, `@article`/`@inproceedings`/`@book`/`@misc` and parenthesized entries, while ignoring `@comment`, `@preamble`, and `@string` entries (expanding `@string` macros in concatenations).
 - **LaTeX cross-reference checker (`--tex`)**: extracts `\cite`, `\citep`, `\citet`, `\citeauthor`, `\nocite` (plus `natbib`/`biblatex` variants) and optional `[pre][post]` arguments, ignoring `%` comments while respecting `\%`. Handles `\nocite{*}`.
-- **Scoring (`0–100`) & verdicts (`PASS` / `WARN` / `FAIL`)** across 9 rule categories:
+- **Scoring (`0–100`) & verdicts (`PASS` / `WARN` / `FAIL`)** across 13 rule categories:
 
 | Code | Severity | Check |
 | :--- | :---: | :--- |
@@ -42,9 +45,13 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 | `BIB004` | `INFO` | Missing verifiable identifier (`doi`, `eprint`, or `url`) |
 | `BIB005` | `CRITICAL` / `ERROR` | Malformed DOI format or LLM-hallucinated placeholders (`10.1234/...`, `10.0000/...`, `10.9999/...`, `xxx`, `example`, repeated dummy digits) |
 | `BIB006` | `ERROR` / `WARN` | Future publication years (`> 2026`), implausible years (`< 1600`), or placeholder years (`XXXX`) |
-| `BIB007` | `WARN` | Unescaped `&`, `%`, `_` outside math (`$...$`, `\(...\)`, `\[...\]`) and URL/code commands |
+| `BIB007` | `WARN` | Unescaped `&`, `%`, `_` outside math (`$...$`, `\(...\)`, `\[...\]`) and URL/code commands (including bare `%`/`&` in titles) |
 | `BIB008` | `WARN` | Suspicious author separators (3+ commas with no `and`, trailing/leading `and`, `and and`, `et al.`, `;`) |
 | `BIB009` | `ERROR` | Empty citation key |
+| `BIB010` | `ERROR` | Duplicate DOI or arXiv ID across distinct citation keys (case-insensitive, prefix- & version-normalized, incl. `doi.org`/`arxiv.org` URLs) |
+| `BIB011` | `CRITICAL` / `ERROR` | Unsafe URL, local path, or SSRF endpoint (`169.254.169.254`, `metadata.google.internal` as `CRITICAL`; `file://`, `localhost`, `127.0.0.1`, `/Users/`, `/home/`, `C:\` as `ERROR`) in `url`, `howpublished`, or `note` |
+| `BIB012` | `ERROR` | Malformed arXiv ID format in `eprint` (when arXiv) or `arxiv` fields (`YYMM.NNNN(N)[vN]` or legacy `archive/YYMMNNN[vN]`, month `01–12`) |
+| `BIB013` | `ERROR` | Placeholder / stub citation markers (`TODO`, `TBD`, `XXXX`, `example.com`, `10.0000/`) |
 | `TEX001` | `CRITICAL` | Undefined `\cite{}` key referenced in `.tex` (with case-mismatch hints) |
 | `TEX002` | `INFO` | Uncited `.bib` entry (suppressed when `\nocite{*}` is present) |
 
@@ -257,10 +264,11 @@ python3 -W error::RuntimeWarning -m unittest -v
 ## More Tools from Yibai Studio
 
 - [BibTeX Citation Auditor (Browser Tool)](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All `30/30` EN/JP Browser Tools (`60` localized pages, `135` sitemap routes, `60/60` reciprocal `hreflang`)](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/)
-- [Live MCP Playground (`actionbridge-mcp` `v2.2.0` — `22` live read-only `/mcp` tools, `44` presets, `5,883` tok / `95/100 PASS`, `BURIED_NORMATIVE_CONSTRAINT`, `HTTPS_DOWNGRADE_REDIRECT`, `BROWSER_ORIGIN_BLOCKED`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) · [Glama MCP Connector (`TDQS 4.2/5.0`)](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp)
+- Companion OSS LaTeX & Physics Validators: [`arxiv-latex-preflight@70ae8d2`](https://github.com/yibai2175-ai/arxiv-latex-preflight) · [`latex-si-units-auditor@03cf000`](https://github.com/yibai2175-ai/latex-si-units-auditor) · [`physics-latex-referee@2c7a730`](https://github.com/yibai2175-ai/physics-latex-referee) · [`sympy-physics-verifier@c08d273`](https://github.com/yibai2175-ai/sympy-physics-verifier)
+- [Live MCP Playground (`actionbridge-mcp` `v2.2.0` — live `actionbridge-mcp-00077-zzk` at `ec59d9c`, `608/608`, `53` suites; `22` live read-only `/mcp` tools, `44` presets, `5,883` tok / `95/100 PASS`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) · GitHub `main` [`624a175`](https://github.com/yibai2175-ai/actionbridge-mcp/commit/624a175) (`632/632`, `55` suites, CI [`51841799372`](https://github.com/yibai2175-ai/actionbridge-mcp/actions/runs/51841799372)) · [Glama MCP Connector (`TDQS 4.2/5.0`)](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp)
 - [Pack 02 `v3.0` — Physics & Academic LaTeX Workflows](https://yibai4.gumroad.com/l/lekie)
 - [Pack 04 `v2.0` — AP/IB/Olympiad Math & Physics Kit (`CALC14`)](https://yibai4.gumroad.com/l/evgdqu)
-- [All-Access Bundle `v5.0` (Packs 01–06) — `341` entries (`338` files), `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`](https://yibai4.gumroad.com/l/hrtmnw)
+- [All-Access Bundle `v6.5` (Packs 01–06) — `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`](https://yibai4.gumroad.com/l/hrtmnw)
 
 ---
 
@@ -270,11 +278,12 @@ Explore 24 deterministic, browser-native 60fps physics and math simulations (zer
 
 | Resource | Link |
 | :--- | :--- |
-| **Live 24-Model Interactive Physics Lab (`/lab v6.5`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
+| **Live 24-Model Interactive Physics Lab (`/lab v6.5`, `actionbridge-mcp-00077-zzk`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
 | **Live 1080p Showcase (`/showcase`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase) |
-| **Live MCP Playground (`actionbridge-mcp` `v2.2.0`, `22` `/mcp` tools, `5,883` tok / `95/100 PASS`)** | [Dogfood Audit (`?tool=audit_mcp_token_budget&preset=dogfood`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) |
+| **Live MCP Playground (`actionbridge-mcp-00077-zzk`, `ec59d9c`, `608/608`, `53` suites)** | [Dogfood Audit (`?tool=audit_mcp_token_budget&preset=dogfood`)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground?tool=audit_mcp_token_budget&preset=dogfood) |
+| **`actionbridge-mcp` GitHub `main` (`624a175`, `632/632`, `55` suites)** | [CI `51841799372`](https://github.com/yibai2175-ai/actionbridge-mcp/actions/runs/51841799372) |
 | **Glama MCP Connector (`TDQS 4.2/5.0`)** | [glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp) |
-| **All-Access Bundle `v5.0` (Packs 01–06, `341` entries, `$135 → $45 w/ BUNDLE45`, reg. `$59`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
+| **All-Access Bundle `v6.5` (Packs 01–06, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
 
 ---
 

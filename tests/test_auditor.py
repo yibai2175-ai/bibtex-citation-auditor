@@ -730,5 +730,372 @@ class TestCLIAndExamples(unittest.TestCase):
         self.assertIn("TODO [BIB004]:", skel.text)
 
 
+class TestAcademicHygieneChecks(unittest.TestCase):
+    def test_duplicate_doi_across_distinct_keys_flagged_error(self) -> None:
+        bib = """
+@article{first2024,
+  author = {Doe, Jane},
+  title = {Paper One},
+  journal = {Nature},
+  year = {2024},
+  doi = {10.1038/s41586-024-07932-w},
+}
+@article{second2024,
+  author = {Doe, Jane},
+  title = {Paper One Duplicate},
+  journal = {Nature},
+  year = {2024},
+  doi = {https://doi.org/10.1038/S41586-024-07932-W},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        dups = [f for f in report.findings if f.code == "BIB010"]
+        self.assertEqual(len(dups), 1)
+        self.assertEqual(dups[0].severity, "ERROR")
+        self.assertEqual(dups[0].key, "second2024")
+        self.assertEqual(dups[0].field, "doi")
+        self.assertIn("first2024", dups[0].message)
+
+    def test_duplicate_doi_cross_field_url_vs_doi(self) -> None:
+        bib = """
+@article{canon2023,
+  author = {Lee, Sam},
+  title = {Canonical},
+  journal = {PRL},
+  year = {2023},
+  doi = {10.1103/PhysRevLett.130.010001},
+}
+@misc{mirror2023,
+  author = {Lee, Sam},
+  title = {Mirror URL},
+  year = {2023},
+  url = {https://dx.doi.org/10.1103/PhysRevLett.130.010001},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        dups = [f for f in report.findings if f.code == "BIB010"]
+        self.assertEqual(len(dups), 1)
+        self.assertEqual(dups[0].field, "url")
+
+    def test_duplicate_doi_same_entry_doi_and_url_not_flagged(self) -> None:
+        bib = """
+@article{single2023,
+  author = {Lee, Sam},
+  title = {Single Entry},
+  journal = {PRL},
+  year = {2023},
+  doi = {10.1103/PhysRevLett.130.010001},
+  url = {https://doi.org/10.1103/PhysRevLett.130.010001},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertEqual([f for f in report.findings if f.code == "BIB010"], [])
+
+    def test_duplicate_doi_same_key_uses_bib002_not_bib010(self) -> None:
+        bib = """
+@article{dupKey,
+  author = {A}, title = {T1}, journal = {J}, year = {2024},
+  doi = {10.1038/s41586-024-07932-w},
+}
+@article{dupkey,
+  author = {A}, title = {T1}, journal = {J}, year = {2024},
+  doi = {10.1038/s41586-024-07932-w},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertTrue(any(f.code == "BIB002" for f in report.findings))
+        self.assertEqual([f for f in report.findings if f.code == "BIB010"], [])
+
+    def test_duplicate_arxiv_id_modern_versionless(self) -> None:
+        bib = """
+@misc{vaswaniA,
+  author = {Vaswani, Ashish},
+  title = {Attention A},
+  year = {2017},
+  eprint = {1706.03762},
+}
+@misc{vaswaniB,
+  author = {Vaswani, Ashish},
+  title = {Attention B},
+  year = {2023},
+  eprint = {arXiv:1706.03762v7},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        dups = [f for f in report.findings if f.code == "BIB010"]
+        self.assertEqual(len(dups), 1)
+        self.assertEqual(dups[0].key, "vaswaniB")
+        self.assertEqual(dups[0].field, "eprint")
+        self.assertIn("1706.03762", dups[0].message)
+
+    def test_duplicate_arxiv_id_legacy_case_insensitive_and_url(self) -> None:
+        bib = """
+@article{legacyA,
+  author = {Witten, Edward},
+  title = {String Theory},
+  journal = {JHEP},
+  year = {1999},
+  eprint = {HEP-TH/9901001v2},
+}
+@misc{legacyB,
+  author = {Witten, Edward},
+  title = {String Theory Copy},
+  year = {1999},
+  url = {https://arxiv.org/pdf/hep-th/9901001.pdf},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        dups = [f for f in report.findings if f.code == "BIB010"]
+        self.assertEqual(len(dups), 1)
+        self.assertEqual(dups[0].key, "legacyB")
+        self.assertEqual(dups[0].field, "url")
+
+    def test_same_entry_eprint_and_arxiv_url_not_flagged(self) -> None:
+        bib = """
+@misc{ok_arxiv,
+  author = {Doe, Jane},
+  title = {Clean Preprint},
+  year = {2024},
+  eprint = {2403.12345v1},
+  url = {https://arxiv.org/abs/2403.12345v2},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertEqual(report.findings, [])
+        self.assertEqual(report.score, 100)
+
+    def test_unsafe_url_file_scheme_flagged_error(self) -> None:
+        bib = """
+@misc{localfile,
+  author = {Doe, Jane},
+  title = {Draft Paper},
+  year = {2024},
+  url = {file:///tmp/secret_draft.pdf},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        hits = [f for f in report.findings if f.code == "BIB011"]
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].severity, "ERROR")
+        self.assertIn("file://", hits[0].message)
+
+    def test_unsafe_url_loopback_hosts_flagged_error(self) -> None:
+        for bad_url in (
+            "http://localhost:8080/paper.pdf",
+            "https://localhost/preview",
+            "http://127.0.0.1:5000/data",
+        ):
+            with self.subTest(bad_url=bad_url):
+                bib = f"""
+@misc{{loop1,
+  author = {{A}}, title = {{T}}, year = {{2024}},
+  url = {{{bad_url}}},
+}}
+"""
+                report = audit_bib(parse_bib(bib))
+                hits = [f for f in report.findings if f.code == "BIB011"]
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0].severity, "ERROR")
+
+    def test_unsafe_url_ssrf_metadata_endpoints_flagged_critical(self) -> None:
+        for bad_url in (
+            "http://169.254.169.254/latest/meta-data/",
+            "http://metadata.google.internal/computeMetadata/v1/",
+        ):
+            with self.subTest(bad_url=bad_url):
+                bib = f"""
+@misc{{ssrf1,
+  author = {{A}}, title = {{T}}, year = {{2024}},
+  url = {{{bad_url}}},
+}}
+"""
+                report = audit_bib(parse_bib(bib))
+                hits = [f for f in report.findings if f.code == "BIB011"]
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0].severity, "CRITICAL")
+                self.assertEqual(report.verdict, "FAIL")
+
+    def test_unsafe_local_paths_in_howpublished_and_note(self) -> None:
+        cases = [
+            ("howpublished", r"\url{/Users/alice/papers/draft.pdf}", "/Users/"),
+            ("note", "Stored locally in /home/bob/thesis/main.pdf", "/home/"),
+            ("note", r"Backup on C:\Users\alice\refs.bib", "C:\\"),
+        ]
+        for field_name, val, expected_token in cases:
+            with self.subTest(field_name=field_name, expected_token=expected_token):
+                bib = f"""
+@misc{{lp1,
+  author = {{A}}, title = {{T}}, year = {{2024}},
+  url = {{https://example.org/pub}},
+  {field_name} = {{{val}}},
+}}
+"""
+                report = audit_bib(parse_bib(bib))
+                hits = [f for f in report.findings if f.code == "BIB011"]
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0].field, field_name)
+                self.assertIn(expected_token, hits[0].message)
+
+    def test_benign_url_paths_and_latex_commands_not_flagged_bib011(self) -> None:
+        bib = r"""
+@misc{benign1,
+  author = {Doe, Jane},
+  title = {Clean Reference},
+  year = {2024},
+  url = {https://example.org/home/users/guide},
+  note = {See appendix C:\ref{app:proof} for details},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertEqual([f for f in report.findings if f.code == "BIB011"], [])
+
+    def test_valid_arxiv_formats_modern_and_legacy_pass(self) -> None:
+        for eprint in (
+            "1706.03762",
+            "2401.12345v2",
+            "0704.0001",
+            "arXiv:2312.00042v1",
+            "hep-th/9901001",
+            "math.AG/0601001v3",
+        ):
+            with self.subTest(eprint=eprint):
+                bib = f"""
+@misc{{arx_ok,
+  author = {{Doe, Jane}}, title = {{Valid}}, year = {{2024}},
+  eprint = {{{eprint}}},
+}}
+"""
+                report = audit_bib(parse_bib(bib))
+                self.assertEqual([f for f in report.findings if f.code == "BIB012"], [])
+
+    def test_malformed_arxiv_formats_flagged_error(self) -> None:
+        for bad_eprint in (
+            "2413.12345",
+            "2400.12345",
+            "2401.123",
+            "2401.123456",
+            "2401.00000",
+            "2401.1234v0",
+            "hep-th/9913001",
+            "not-an-arxiv-id",
+            "https://arxiv.org/abs/2401.12345",
+        ):
+            with self.subTest(bad_eprint=bad_eprint):
+                bib = f"""
+@misc{{arx_bad,
+  author = {{Doe, Jane}}, title = {{Bad}}, year = {{2024}},
+  eprint = {{{bad_eprint}}},
+}}
+"""
+                report = audit_bib(parse_bib(bib))
+                hits = [f for f in report.findings if f.code == "BIB012"]
+                self.assertEqual(len(hits), 1, f"expected BIB012 for {bad_eprint!r}")
+                self.assertEqual(hits[0].severity, "ERROR")
+
+    def test_non_arxiv_eprinttype_skipped_by_arxiv_format_check(self) -> None:
+        bib = """
+@article{pm1,
+  author = {Doe, Jane},
+  title = {Biomedical Study},
+  journal = {Med J},
+  year = {2023},
+  eprint = {38123456},
+  eprinttype = {pubmed},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertEqual([f for f in report.findings if f.code == "BIB012"], [])
+
+    def test_bare_unescaped_percent_and_amp_in_title_flagged(self) -> None:
+        for title, expected_char in (
+            ("50% Faster Solvers", "%"),
+            ("Quantum & Classical Bounds", "&"),
+            (r"Double backslash \\% comment", "%"),
+        ):
+            with self.subTest(title=title):
+                bib = f"""
+@article{{t1,
+  author = {{Doe, Jane}},
+  title = {{{title}}},
+  journal = {{Journal}},
+  year = {{2024}},
+  doi = {{10.1038/s41586-024-07932-w}},
+}}
+"""
+                report = audit_bib(parse_bib(bib))
+                hits = [f for f in report.findings if f.code == "BIB007" and f.field == "title"]
+                self.assertEqual(len(hits), 1)
+                self.assertIn(expected_char, hits[0].message)
+
+    def test_placeholder_markers_todo_tbd_xxxx_flagged(self) -> None:
+        cases = [
+            ("title", "TODO: add final paper title", "TODO"),
+            ("note", "Page numbers TBD", "TBD"),
+            ("journal", "Journal of XXXX Studies", "XXXX"),
+            ("author", "[todo]", "TODO"),
+        ]
+        for fname, value, marker in cases:
+            with self.subTest(fname=fname, marker=marker):
+                fields = {
+                    "author": "Doe, Jane",
+                    "title": "Real Title",
+                    "journal": "Real Journal",
+                    "year": "2024",
+                    "doi": "10.1038/s41586-024-07932-w",
+                }
+                fields[fname] = value
+                body = "\n".join(f"  {k} = {{{v}}}," for k, v in fields.items())
+                bib = f"@article{{ph1,\n{body}\n}}\n"
+                report = audit_bib(parse_bib(bib))
+                hits = [f for f in report.findings if f.code == "BIB013"]
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0].severity, "ERROR")
+                self.assertEqual(hits[0].field, fname)
+                self.assertIn(marker, hits[0].message)
+
+    def test_placeholder_example_com_and_10_0000_flagged(self) -> None:
+        bib = """
+@misc{stub_url,
+  author = {Doe, Jane},
+  title = {Stub Entry},
+  year = {2024},
+  url = {https://example.com/paper.pdf},
+  note = {Placeholder DOI 10.0000/stub},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        hits = {f.field: f for f in report.findings if f.code == "BIB013"}
+        self.assertIn("url", hits)
+        self.assertIn("example.com", hits["url"].message)
+        self.assertIn("note", hits)
+        self.assertIn("10.0000/", hits["note"].message)
+
+    def test_placeholder_eprint_emits_bib013_without_double_bib012(self) -> None:
+        bib = """
+@misc{stub_eprint,
+  author = {Doe, Jane},
+  title = {Preprint Stub},
+  year = {2024},
+  eprint = {XXXX},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertTrue(any(f.code == "BIB013" and f.field == "eprint" for f in report.findings))
+        self.assertEqual([f for f in report.findings if f.code == "BIB012"], [])
+
+    def test_spanish_lowercase_todo_in_title_not_flagged(self) -> None:
+        bib = """
+@article{es1,
+  author = {Almodovar, Pedro},
+  title = {Todo sobre la luz cuantica},
+  journal = {Revista Fisica},
+  year = {2022},
+  doi = {10.1038/s41586-022-05000-1},
+}
+"""
+        report = audit_bib(parse_bib(bib))
+        self.assertEqual([f for f in report.findings if f.code == "BIB013"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
