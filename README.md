@@ -19,12 +19,12 @@ Zero-dependency **Python 3.10+ stdlib** CLI, library, and GitHub Action to catch
 
 ## Try It in Your Browser or Go Deeper
 
-- **Browser Tools (`28/28` EN/JP, instant, no install):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All EN Tools (`/tools/`)](https://yibai2175-ai.github.io/tools/) · [All JP Tools (`/jp/tools/`)](https://yibai2175-ai.github.io/jp/tools/)
+- **Browser Tools (`30/30` EN/JP, `60` localized pages, `135` sitemap routes, `60/60` reciprocal `hreflang`):** [BibTeX Citation Auditor Web App](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All EN Tools (`/tools/`)](https://yibai2175-ai.github.io/tools/) · [All JP Tools (`/jp/tools/`)](https://yibai2175-ai.github.io/jp/tools/)
 - **JP CI & BibTeX Guide:** [MCP Schema Diff & BibTeX CI Guide (JP)](https://yibai2175-ai.github.io/jp/guides/mcp-schema-diff-bibtex-ci/)
-- **Live MCP Playground (`19` `/mcp` tools):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground)
+- **Live MCP Playground (`actionbridge-mcp` `v2.2.0` — `22` live read-only `/mcp` tools, `44` presets + 1-click Markdown Audit Report + shareable `?tool=&preset=&autorun=1` deep links):** [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) · [Glama MCP Connector](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp)
 - **Pack 02 `v4.0` (Physics & Academic LaTeX Workflow Pack):** [Get Pack 02 `v4.0` on Gumroad](https://yibai4.gumroad.com/l/lekie)
 - **Pack 04 `v4.0` (AP/IB/Olympiad Math & Physics Kit — `CALC14`):** [Get Pack 04 `v4.0` on Gumroad](https://yibai4.gumroad.com/l/evgdqu)
-- **Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`):** [Get Bundle `v6.4 Master` on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
+- **Mega-Bundle `v6.4 Master` (`438` entries, Packs 01–05 `v4.0` + Pack 06 `v6.0`, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`):** [Get Mega-Bundle `v6.4 Master` on Gumroad](https://yibai4.gumroad.com/l/hrtmnw)
 
 ---
 
@@ -256,11 +256,11 @@ python3 -W error::RuntimeWarning -m unittest -v
 
 ## More Tools from Yibai Studio
 
-- [BibTeX Citation Auditor (Browser Tool)](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All `28/28` EN/JP Browser Tools](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/)
-- [Live MCP Playground (`19` `/mcp` tools)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground)
+- [BibTeX Citation Auditor (Browser Tool)](https://yibai2175-ai.github.io/tools/bibtex-citation-auditor/) · [All `30/30` EN/JP Browser Tools (`60` localized pages, `135` sitemap routes, `60/60` reciprocal `hreflang`)](https://yibai2175-ai.github.io/tools/) · [JP `/jp/tools/`](https://yibai2175-ai.github.io/jp/tools/)
+- [Live MCP Playground (`actionbridge-mcp` `v2.2.0` — `22` live read-only `/mcp` tools, `44` presets + 1-click Markdown Audit Report + `?tool=&preset=&autorun=1` deep links)](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) · [Glama MCP Connector](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp)
 - [Pack 02 `v4.0` — Physics & Academic LaTeX Workflows](https://yibai4.gumroad.com/l/lekie)
 - [Pack 04 `v4.0` — AP/IB/Olympiad Math & Physics Kit (`CALC14`)](https://yibai4.gumroad.com/l/evgdqu)
-- [Bundle `v6.4 Master` — `438` entries, `$135 → $45 w/ BUNDLE45`](https://yibai4.gumroad.com/l/hrtmnw)
+- [Mega-Bundle `v6.4 Master` — `438` entries, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`](https://yibai4.gumroad.com/l/hrtmnw)
 
 ---
 
@@ -270,10 +270,11 @@ Explore 24 deterministic, browser-native 60fps physics and math simulations (zer
 
 | Resource | Link |
 | :--- | :--- |
-| **Live 24-Model Interactive Physics Lab (`/lab`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
+| **Live 24-Model Interactive Physics Lab (`/lab v6.5`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/lab#lab-featured-strip) |
 | **Live 1080p Showcase (`/showcase`)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/showcase) |
-| **Live MCP Playground (`19` `/mcp` tools)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) |
-| **Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
+| **Live MCP Playground (`22` `/mcp` tools, `44` presets + deep links)** | [actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground](https://actionbridge-mcp-hf3mflzhvq-de.a.run.app/playground) |
+| **Glama MCP Connector** | [glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp](https://glama.ai/mcp/connectors/io.github.yibai2175-ai/actionbridge-mcp) |
+| **Mega-Bundle `v6.4 Master` (`438` entries, `$135 → $45 w/ BUNDLE45`, `67% OFF`, reg. `$59`)** | [yibai4.gumroad.com/l/hrtmnw](https://yibai4.gumroad.com/l/hrtmnw) |
 
 ---
 
